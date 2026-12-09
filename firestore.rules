@@ -1,0 +1,568 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        (
+          'email_verified' in request.auth.token &&
+          request.auth.token.email_verified == true &&
+          'email' in request.auth.token &&
+          request.auth.token.email == 'tahaahmad61357@gmail.com'
+        )
+      );
+    }
+
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.email is string && data.email.size() <= 200 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+        data.role in ['customer', 'admin'] &&
+        data.accountStatus in ['ACTIVE', 'SUSPENDED', 'DELETION_REQUESTED'] &&
+        data.kycStatus in ['UNVERIFIED', 'PENDING', 'VERIFIED'] &&
+        data.walletBalanceCents is int && data.walletBalanceCents >= 0 && data.walletBalanceCents <= 10000000 &&
+        data.currency is string && data.currency.size() == 3 &&
+        data.subscriptionTier in ['FREE', 'PREMIUM'] &&
+        data.billingCycle in ['MONTHLY', 'ANNUAL'] &&
+        data.subscriptionStatus in ['ACTIVE', 'CANCELLED'] &&
+        data.activeNumberId is string && data.activeNumberId.size() <= 128 &&
+        data.activeNumberE164 is string && data.activeNumberE164.size() <= 32 &&
+        data.preferredCountryIso is string && data.preferredCountryIso.size() == 2 &&
+        data.preferredProviderId in ['TWILIO', 'TELNYX', 'VONAGE'] &&
+        data.smsNotificationsEnabled is bool &&
+        data.callNotificationsEnabled is bool &&
+        data.languageCode is string && data.languageCode.size() >= 2 && data.languageCode.size() <= 10 &&
+        (!('shareIdentityWithConsent' in data) || data.shareIdentityWithConsent is bool);
+    }
+
+    function isValidNumberDirectoryEntry(data) {
+      return data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128 &&
+        data.e164Number is string && data.e164Number.size() >= 6 && data.e164Number.size() <= 24 &&
+        data.countryIso is string && data.countryIso.size() == 2 &&
+        data.countryName is string && data.countryName.size() >= 2 && data.countryName.size() <= 80 &&
+        data.dialCode is string && data.dialCode.size() >= 2 && data.dialCode.size() <= 8 &&
+        data.countryFlag is string && data.countryFlag.size() >= 1 && data.countryFlag.size() <= 16 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+        data.organizationName is string && data.organizationName.size() <= 120 &&
+        data.verifiedBusiness is bool &&
+        data.consentGranted is bool &&
+        data.identitySource is string && data.identitySource.size() >= 2 && data.identitySource.size() <= 120;
+    }
+
+    function isValidVirtualNumber(data, ownerId) {
+      return data.userId == ownerId &&
+        data.e164Number is string && data.e164Number.size() >= 6 && data.e164Number.size() <= 24 &&
+        data.countryIso is string && data.countryIso.size() == 2 &&
+        data.countryName is string && data.countryName.size() >= 2 && data.countryName.size() <= 80 &&
+        data.dialCode is string && data.dialCode.size() >= 2 && data.dialCode.size() <= 8 &&
+        data.countryFlag is string && data.countryFlag.size() >= 1 && data.countryFlag.size() <= 16 &&
+        data.numberType in ['MOBILE', 'LOCAL', 'TOLL_FREE'] &&
+        data.monthlyPriceCents is int && data.monthlyPriceCents >= 0 && data.monthlyPriceCents <= 1000000 &&
+        data.status in ['ACTIVE', 'INACTIVE', 'EXPIRED', 'RELEASE_REQUESTED', 'RELEASED', 'SUSPENDED'] &&
+        data.providerId in ['TWILIO', 'TELNYX', 'VONAGE'] &&
+        data.providerNumberSid is string && data.providerNumberSid.size() >= 1 && data.providerNumberSid.size() <= 128 &&
+        data.forwardingEnabled is bool &&
+        data.forwardingNumber is string && data.forwardingNumber.size() <= 32 &&
+        data.smsEnabled is bool &&
+        data.voiceEnabled is bool &&
+        data.voicemailEnabled is bool &&
+        data.activatedAtIso is string && data.activatedAtIso.size() <= 40 &&
+        data.expiresAtIso is string && data.expiresAtIso.size() <= 40 &&
+        data.renewalDateLabel is string && data.renewalDateLabel.size() <= 32;
+    }
+
+    function isValidCallRecord(data, ownerId) {
+      return data.userId == ownerId &&
+        data.numberId is string && data.numberId.size() <= 128 &&
+        data.virtualNumber is string && data.virtualNumber.size() >= 6 && data.virtualNumber.size() <= 24 &&
+        data.remoteNumber is string && data.remoteNumber.size() >= 3 && data.remoteNumber.size() <= 24 &&
+        data.contactName is string && data.contactName.size() <= 80 &&
+        data.direction in ['OUTGOING', 'INCOMING'] &&
+        data.status in ['RINGING', 'ACTIVE', 'COMPLETED', 'MISSED', 'DECLINED'] &&
+        data.durationSeconds is int && data.durationSeconds >= 0 && data.durationSeconds <= 86400 &&
+        data.costCents is int && data.costCents >= 0 && data.costCents <= 1000000 &&
+        data.providerId in ['TWILIO', 'TELNYX', 'VONAGE'] &&
+        data.providerCallSid is string && data.providerCallSid.size() <= 128;
+    }
+
+    function isValidConversation(data, ownerId) {
+      return data.userId == ownerId &&
+        data.numberId is string && data.numberId.size() <= 128 &&
+        data.virtualNumber is string && data.virtualNumber.size() >= 6 && data.virtualNumber.size() <= 24 &&
+        data.remoteNumber is string && data.remoteNumber.size() >= 3 && data.remoteNumber.size() <= 24 &&
+        data.contactName is string && data.contactName.size() <= 80 &&
+        data.lastMessage is string && data.lastMessage.size() <= 1000 &&
+        data.unreadCount is int && data.unreadCount >= 0 && data.unreadCount <= 9999;
+    }
+
+    function isValidSmsMessage(data, ownerId) {
+      return data.userId == ownerId &&
+        data.numberId is string && data.numberId.size() <= 128 &&
+        data.conversationId is string && data.conversationId.size() >= 1 && data.conversationId.size() <= 128 &&
+        data.virtualNumber is string && data.virtualNumber.size() >= 6 && data.virtualNumber.size() <= 24 &&
+        data.remoteNumber is string && data.remoteNumber.size() >= 3 && data.remoteNumber.size() <= 24 &&
+        data.senderName is string && data.senderName.size() <= 80 &&
+        data.direction in ['OUTBOUND', 'INBOUND'] &&
+        data.body is string && data.body.size() >= 1 && data.body.size() <= 1000 &&
+        data.otpCode is string && data.otpCode.size() <= 16 &&
+        data.deliveryStatus in ['QUEUED', 'SENT', 'DELIVERED', 'RECEIVED', 'FAILED'] &&
+        data.providerMessageSid is string && data.providerMessageSid.size() <= 128 &&
+        data.unread is bool &&
+        data.costCents is int && data.costCents >= 0 && data.costCents <= 100000;
+    }
+
+    function isValidTransaction(data, ownerId) {
+      return data.userId == ownerId &&
+        data.txType in ['TOP_UP', 'NUMBER_PURCHASE', 'CALL_CHARGE', 'SMS_CHARGE', 'SUBSCRIPTION', 'REFUND'] &&
+        data.amountCents is int && data.amountCents >= -10000000 && data.amountCents <= 10000000 &&
+        data.description is string && data.description.size() >= 1 && data.description.size() <= 240 &&
+        data.status in ['COMPLETED', 'PENDING', 'REFUNDED', 'FAILED'] &&
+        data.referenceId is string && data.referenceId.size() <= 128;
+    }
+
+    function isValidNotification(data, ownerId) {
+      return data.userId == ownerId &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.body is string && data.body.size() >= 1 && data.body.size() <= 400 &&
+        data.category in ['CALL', 'SMS', 'BILLING', 'COMPLIANCE', 'SYSTEM'] &&
+        data.unread is bool;
+    }
+
+    function isValidSupportTicket(data, ownerId) {
+      return data.userId == ownerId &&
+        data.subject is string && data.subject.size() >= 3 && data.subject.size() <= 140 &&
+        data.category in ['NUMBERS', 'CALLING', 'SMS', 'BILLING', 'COMPLIANCE'] &&
+        data.message is string && data.message.size() >= 5 && data.message.size() <= 2000 &&
+        data.status in ['OPEN', 'IN_PROGRESS', 'RESOLVED'] &&
+        data.adminReply is string && data.adminReply.size() <= 2000;
+    }
+
+    function isValidCountryConfig(data) {
+      return data.isoCode is string && data.isoCode.size() == 2 &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 80 &&
+        data.dialCode is string && data.dialCode.size() >= 2 && data.dialCode.size() <= 8 &&
+        data.flagEmoji is string && data.flagEmoji.size() <= 16 &&
+        data.enabled is bool &&
+        data.voiceSupported is bool &&
+        data.smsSupported is bool &&
+        data.regulatoryStatus is string && data.regulatoryStatus.size() <= 64 &&
+        data.complianceSummary is string && data.complianceSummary.size() <= 600 &&
+        data.emergencyDisclaimer is string && data.emergencyDisclaimer.size() <= 400 &&
+        data.thirdPartyDisclaimer is string && data.thirdPartyDisclaimer.size() <= 400 &&
+        data.callRatePerMinCents is int && data.callRatePerMinCents >= 0 && data.callRatePerMinCents <= 100000 &&
+        data.smsRateCents is int && data.smsRateCents >= 0 && data.smsRateCents <= 100000 &&
+        data.monthlyBasePriceCents is int && data.monthlyBasePriceCents >= 0 && data.monthlyBasePriceCents <= 1000000;
+    }
+
+    function isValidInventoryNumber(data) {
+      return data.e164Number is string && data.e164Number.size() >= 6 && data.e164Number.size() <= 24 &&
+        data.countryIso is string && data.countryIso.size() == 2 &&
+        data.countryName is string && data.countryName.size() >= 2 && data.countryName.size() <= 80 &&
+        data.dialCode is string && data.dialCode.size() >= 2 && data.dialCode.size() <= 8 &&
+        data.countryFlag is string && data.countryFlag.size() >= 1 && data.countryFlag.size() <= 16 &&
+        data.cityRegion is string && data.cityRegion.size() <= 80 &&
+        data.numberType in ['MOBILE', 'LOCAL', 'TOLL_FREE'] &&
+        data.setupPriceCents is int && data.setupPriceCents >= 0 && data.setupPriceCents <= 1000000 &&
+        data.monthlyPriceCents is int && data.monthlyPriceCents >= 0 && data.monthlyPriceCents <= 1000000 &&
+        data.voiceSupported is bool &&
+        data.smsSupported is bool &&
+        data.available is bool &&
+        data.assignedUserId is string && data.assignedUserId.size() <= 128 &&
+        data.providerId in ['TWILIO', 'TELNYX', 'VONAGE'] &&
+        data.providerNumberSid is string && data.providerNumberSid.size() <= 128;
+    }
+
+    function isValidSubscriptionPlan(data) {
+      return data.tier in ['FREE', 'PREMIUM'] &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 80 &&
+        data.tagline is string && data.tagline.size() <= 180 &&
+        data.monthlyPriceCents is int && data.monthlyPriceCents >= 0 && data.monthlyPriceCents <= 1000000 &&
+        data.annualPriceCents is int && data.annualPriceCents >= 0 && data.annualPriceCents <= 10000000 &&
+        data.includedMinutes is int && data.includedMinutes >= 0 && data.includedMinutes <= 1000000 &&
+        data.includedSms is int && data.includedSms >= 0 && data.includedSms <= 1000000 &&
+        data.maxNumbers is int && data.maxNumbers >= 1 && data.maxNumbers <= 100 &&
+        data.features is list && data.features.size() <= 12 &&
+        (data.features.size() == 0 || data.features[0] is string) &&
+        data.active is bool;
+    }
+
+    function isValidAuditLog(data) {
+      return data.actorUid is string && data.actorUid.size() >= 1 && data.actorUid.size() <= 128 &&
+        data.actorEmail is string && data.actorEmail.size() <= 200 &&
+        data.action is string && data.action.size() >= 2 && data.action.size() <= 80 &&
+        data.targetPath is string && data.targetPath.size() >= 1 && data.targetPath.size() <= 200 &&
+        data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 500;
+    }
+
+    // Admin registry
+    match /admins/{adminUid} {
+      allow get: if isSignedIn() && isValidId(adminUid) && request.auth.uid == adminUid;
+      allow list: if isAdmin();
+      allow write: if isAdmin() && isValidId(adminUid);
+    }
+
+    // User profile & nested user-scoped telecom subcollections
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isValidId(userId) && isOwner(userId) &&
+        incoming().userId == request.auth.uid &&
+        incoming().role == 'customer' &&
+        incoming().accountStatus == 'ACTIVE' &&
+        incoming().walletBalanceCents == 0 &&
+        incoming().keys().hasAll(['userId', 'email', 'displayName', 'role', 'accountStatus', 'kycStatus', 'walletBalanceCents', 'currency', 'subscriptionTier', 'billingCycle', 'subscriptionStatus', 'activeNumberId', 'activeNumberE164', 'preferredCountryIso', 'preferredProviderId', 'smsNotificationsEnabled', 'callNotificationsEnabled', 'languageCode', 'shareIdentityWithConsent', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'email', 'displayName', 'role', 'accountStatus', 'kycStatus', 'walletBalanceCents', 'currency', 'subscriptionTier', 'billingCycle', 'subscriptionStatus', 'activeNumberId', 'activeNumberE164', 'preferredCountryIso', 'preferredProviderId', 'smsNotificationsEnabled', 'callNotificationsEnabled', 'languageCode', 'shareIdentityWithConsent', 'createdAt', 'updatedAt']) &&
+        incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+        incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+        isValidUserProfile(incoming());
+
+      allow update: if isValidId(userId) && isSignedIn() && isValidUserProfile(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+        (
+          isAdmin() ||
+          (
+            isOwner(userId) &&
+            incoming().role == existing().role &&
+            existing().accountStatus != 'SUSPENDED' &&
+            incoming().walletBalanceCents <= existing().walletBalanceCents &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName', 'accountStatus', 'walletBalanceCents', 'subscriptionTier',
+              'billingCycle', 'subscriptionStatus', 'activeNumberId', 'activeNumberE164',
+              'preferredCountryIso', 'preferredProviderId', 'smsNotificationsEnabled',
+              'callNotificationsEnabled', 'languageCode', 'shareIdentityWithConsent', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if false;
+
+      match /virtual_numbers/{numberId} {
+        allow get: if isValidId(numberId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+
+        allow create: if isValidId(numberId) && isOwner(userId) &&
+          incoming().keys().hasAll(['userId', 'e164Number', 'countryIso', 'countryName', 'dialCode', 'countryFlag', 'numberType', 'monthlyPriceCents', 'status', 'providerId', 'providerNumberSid', 'forwardingEnabled', 'forwardingNumber', 'smsEnabled', 'voiceEnabled', 'voicemailEnabled', 'activatedAtIso', 'expiresAtIso', 'renewalDateLabel', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'e164Number', 'countryIso', 'countryName', 'dialCode', 'countryFlag', 'numberType', 'monthlyPriceCents', 'status', 'providerId', 'providerNumberSid', 'forwardingEnabled', 'forwardingNumber', 'smsEnabled', 'voiceEnabled', 'voicemailEnabled', 'activatedAtIso', 'expiresAtIso', 'renewalDateLabel', 'createdAt', 'updatedAt']) &&
+          incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+          incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+          isValidVirtualNumber(incoming(), userId);
+
+        allow update: if isValidId(numberId) && isSignedIn() &&
+          isValidVirtualNumber(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+          (
+            isAdmin() ||
+            (
+              isOwner(userId) &&
+              existing().status != 'RELEASED' &&
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'status', 'forwardingEnabled', 'forwardingNumber',
+                'smsEnabled', 'voiceEnabled', 'voicemailEnabled', 'expiresAtIso', 'renewalDateLabel', 'updatedAt'
+              ])
+            )
+          );
+
+        allow delete: if isValidId(numberId) && (isOwner(userId) || isAdmin());
+      }
+
+      match /call_records/{callId} {
+        allow get: if isValidId(callId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+
+        allow create: if isValidId(callId) && isOwner(userId) &&
+          incoming().keys().hasAll(['userId', 'numberId', 'virtualNumber', 'remoteNumber', 'contactName', 'direction', 'status', 'durationSeconds', 'costCents', 'providerId', 'providerCallSid', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'numberId', 'virtualNumber', 'remoteNumber', 'contactName', 'direction', 'status', 'durationSeconds', 'costCents', 'providerId', 'providerCallSid', 'createdAt', 'updatedAt']) &&
+          incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+          incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+          isValidCallRecord(incoming(), userId);
+
+        allow update: if isValidId(callId) && isOwner(userId) &&
+          isValidCallRecord(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+          existing().status in ['RINGING', 'ACTIVE'] &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'durationSeconds', 'costCents', 'updatedAt']);
+
+        allow delete: if false;
+      }
+
+      match /conversations/{conversationId} {
+        allow get: if isValidId(conversationId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+
+        allow create: if isValidId(conversationId) && isOwner(userId) &&
+          incoming().keys().hasAll(['userId', 'numberId', 'virtualNumber', 'remoteNumber', 'contactName', 'lastMessage', 'unreadCount', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'numberId', 'virtualNumber', 'remoteNumber', 'contactName', 'lastMessage', 'unreadCount', 'createdAt', 'updatedAt']) &&
+          incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+          incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+          isValidConversation(incoming(), userId);
+
+        allow update: if isValidId(conversationId) && isOwner(userId) &&
+          isValidConversation(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['lastMessage', 'unreadCount', 'contactName', 'updatedAt']);
+
+        allow delete: if false;
+      }
+
+      match /sms_messages/{messageId} {
+        allow get: if isValidId(messageId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+
+        allow create: if isValidId(messageId) && isOwner(userId) &&
+          incoming().keys().hasAll(['userId', 'numberId', 'conversationId', 'virtualNumber', 'remoteNumber', 'senderName', 'direction', 'body', 'otpCode', 'deliveryStatus', 'providerMessageSid', 'unread', 'costCents', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'numberId', 'conversationId', 'virtualNumber', 'remoteNumber', 'senderName', 'direction', 'body', 'otpCode', 'deliveryStatus', 'providerMessageSid', 'unread', 'costCents', 'createdAt', 'updatedAt']) &&
+          incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+          incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+          isValidSmsMessage(incoming(), userId);
+
+        allow update: if isValidId(messageId) && isOwner(userId) &&
+          isValidSmsMessage(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['deliveryStatus', 'unread', 'updatedAt']);
+
+        allow delete: if false;
+      }
+
+      match /transactions/{txId} {
+        allow get: if isValidId(txId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+
+        allow create: if isValidId(txId) && (isOwner(userId) || isAdmin()) &&
+          incoming().keys().hasAll(['userId', 'txType', 'amountCents', 'description', 'status', 'referenceId', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'txType', 'amountCents', 'description', 'status', 'referenceId', 'createdAt', 'updatedAt']) &&
+          incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+          incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+          isValidTransaction(incoming(), userId);
+
+        allow update: if isValidId(txId) && isAdmin() &&
+          isValidTransaction(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+
+        allow delete: if false;
+      }
+
+      match /notifications/{notificationId} {
+        allow get: if isValidId(notificationId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+
+        allow create: if isValidId(notificationId) && (isOwner(userId) || isAdmin()) &&
+          incoming().keys().hasAll(['userId', 'title', 'body', 'category', 'unread', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'title', 'body', 'category', 'unread', 'createdAt', 'updatedAt']) &&
+          incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+          incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+          isValidNotification(incoming(), userId);
+
+        allow update: if isValidId(notificationId) && isOwner(userId) &&
+          isValidNotification(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['unread', 'updatedAt']);
+
+        allow delete: if isValidId(notificationId) && isOwner(userId);
+      }
+
+      match /support_tickets/{ticketId} {
+        allow get: if isValidId(ticketId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+
+        allow create: if isValidId(ticketId) && isOwner(userId) &&
+          incoming().status == 'OPEN' &&
+          incoming().adminReply == '' &&
+          incoming().keys().hasAll(['userId', 'subject', 'category', 'message', 'status', 'adminReply', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'subject', 'category', 'message', 'status', 'adminReply', 'createdAt', 'updatedAt']) &&
+          incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+          incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+          isValidSupportTicket(incoming(), userId);
+
+        allow update: if isValidId(ticketId) && isSignedIn() &&
+          isValidSupportTicket(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+          (
+            isAdmin() ||
+            (isOwner(userId) && existing().status != 'RESOLVED' &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['message', 'updatedAt']))
+          );
+
+        allow delete: if false;
+      }
+    }
+
+    // Global catalog: countries
+    match /countries/{countryId} {
+      allow get: if isSignedIn() && isValidId(countryId);
+      allow list: if isSignedIn();
+
+      allow create: if isAdmin() && isValidId(countryId) &&
+        incoming().keys().hasAll(['isoCode', 'name', 'dialCode', 'flagEmoji', 'enabled', 'voiceSupported', 'smsSupported', 'regulatoryStatus', 'complianceSummary', 'emergencyDisclaimer', 'thirdPartyDisclaimer', 'callRatePerMinCents', 'smsRateCents', 'monthlyBasePriceCents', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['isoCode', 'name', 'dialCode', 'flagEmoji', 'enabled', 'voiceSupported', 'smsSupported', 'regulatoryStatus', 'complianceSummary', 'emergencyDisclaimer', 'thirdPartyDisclaimer', 'callRatePerMinCents', 'smsRateCents', 'monthlyBasePriceCents', 'createdAt', 'updatedAt']) &&
+        incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+        incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+        isValidCountryConfig(incoming());
+
+      allow update: if isAdmin() && isValidId(countryId) &&
+        isValidCountryConfig(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'enabled', 'voiceSupported', 'smsSupported', 'regulatoryStatus',
+          'complianceSummary', 'callRatePerMinCents', 'smsRateCents', 'monthlyBasePriceCents', 'updatedAt'
+        ]);
+
+      allow delete: if isAdmin() && isValidId(countryId);
+    }
+
+    // Global marketplace number inventory (real carrier-backed only)
+    match /number_inventory/{inventoryId} {
+      allow get: if isSignedIn() && isValidId(inventoryId);
+      allow list: if isSignedIn();
+
+      allow create: if isAdmin() && isValidId(inventoryId) &&
+        incoming().keys().hasAll(['e164Number', 'countryIso', 'countryName', 'dialCode', 'countryFlag', 'cityRegion', 'numberType', 'setupPriceCents', 'monthlyPriceCents', 'voiceSupported', 'smsSupported', 'available', 'assignedUserId', 'providerId', 'providerNumberSid', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['e164Number', 'countryIso', 'countryName', 'dialCode', 'countryFlag', 'cityRegion', 'numberType', 'setupPriceCents', 'monthlyPriceCents', 'voiceSupported', 'smsSupported', 'available', 'assignedUserId', 'providerId', 'providerNumberSid', 'createdAt', 'updatedAt']) &&
+        incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+        incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+        isValidInventoryNumber(incoming());
+
+      allow update: if isSignedIn() && isValidId(inventoryId) &&
+        isValidInventoryNumber(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+        (
+          isAdmin() ||
+          (
+            existing().available == true &&
+            incoming().available == false &&
+            incoming().assignedUserId == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['available', 'assignedUserId', 'updatedAt'])
+          ) ||
+          (
+            existing().available == false &&
+            existing().assignedUserId == request.auth.uid &&
+            incoming().available == true &&
+            incoming().assignedUserId == '' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['available', 'assignedUserId', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isAdmin() && isValidId(inventoryId);
+    }
+
+    // Global subscription plans
+    match /subscription_plans/{planId} {
+      allow get: if isSignedIn() && isValidId(planId);
+      allow list: if isSignedIn();
+
+      allow create: if isAdmin() && isValidId(planId) &&
+        incoming().keys().hasAll(['tier', 'name', 'tagline', 'monthlyPriceCents', 'annualPriceCents', 'includedMinutes', 'includedSms', 'maxNumbers', 'features', 'active', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['tier', 'name', 'tagline', 'monthlyPriceCents', 'annualPriceCents', 'includedMinutes', 'includedSms', 'maxNumbers', 'features', 'active', 'createdAt', 'updatedAt']) &&
+        incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+        incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+        isValidSubscriptionPlan(incoming());
+
+      allow update: if isAdmin() && isValidId(planId) &&
+        isValidSubscriptionPlan(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'tagline', 'monthlyPriceCents', 'annualPriceCents',
+          'includedMinutes', 'includedSms', 'maxNumbers', 'features', 'active', 'updatedAt'
+        ]);
+
+      allow delete: if isAdmin() && isValidId(planId);
+    }
+
+    // Immutable security and administrative audit logs
+    match /audit_logs/{logId} {
+      allow get: if isAdmin() && isValidId(logId);
+      allow list: if isAdmin();
+
+      allow create: if isSignedIn() && isValidId(logId) &&
+        incoming().actorUid == request.auth.uid &&
+        incoming().keys().hasAll(['actorUid', 'actorEmail', 'action', 'targetPath', 'summary', 'createdAt']) &&
+        incoming().keys().hasOnly(['actorUid', 'actorEmail', 'action', 'targetPath', 'summary', 'createdAt']) &&
+        incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+        isValidAuditLog(incoming());
+
+      allow update, delete: if false;
+    }
+
+    // Consented SOLEX Number Identity Directory (zero-trust privacy-gated)
+    match /number_directory/{entryId} {
+      allow get: if isSignedIn() && isValidId(entryId) &&
+        (resource.data.consentGranted == true || resource.data.ownerUid == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (isAdmin() || resource.data.ownerUid == request.auth.uid);
+
+      allow create: if isSignedIn() && isValidId(entryId) &&
+        incoming().ownerUid == request.auth.uid &&
+        (incoming().verifiedBusiness == false || isAdmin()) &&
+        incoming().keys().hasAll(['ownerUid', 'e164Number', 'countryIso', 'countryName', 'dialCode', 'countryFlag', 'displayName', 'organizationName', 'verifiedBusiness', 'consentGranted', 'identitySource', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['ownerUid', 'e164Number', 'countryIso', 'countryName', 'dialCode', 'countryFlag', 'displayName', 'organizationName', 'verifiedBusiness', 'consentGranted', 'identitySource', 'createdAt', 'updatedAt']) &&
+        incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+        incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+        isValidNumberDirectoryEntry(incoming());
+
+      allow update: if isSignedIn() && isValidId(entryId) &&
+        isValidNumberDirectoryEntry(incoming()) &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+        (
+          isAdmin() ||
+          (
+            existing().ownerUid == request.auth.uid &&
+            incoming().verifiedBusiness == existing().verifiedBusiness &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName', 'consentGranted', 'identitySource', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isSignedIn() && isValidId(entryId) &&
+        (existing().ownerUid == request.auth.uid || isAdmin());
+    }
+  }
+}

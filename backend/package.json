@@ -1,0 +1,13 @@
+{
+  "name": "solex-telecom-backend",
+  "version": "1.0.0",
+  "description": "SOLEX provider-independent virtual telecom backend (Twilio & Telnyx REST + authenticated webhooks + OTP portal)",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "test": "node --test tests/telecom.test.js"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

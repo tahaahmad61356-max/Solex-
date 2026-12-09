@@ -1,0 +1,328 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "SOLEX customer or administrator profile, wallet balance, and subscription state.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID" },
+        "email": { "type": "string", "description": "Verified account email" },
+        "displayName": { "type": "string", "description": "Display name" },
+        "role": { "type": "string", "enum": ["customer", "admin"] },
+        "accountStatus": { "type": "string", "enum": ["ACTIVE", "SUSPENDED", "DELETION_REQUESTED"] },
+        "kycStatus": { "type": "string", "enum": ["UNVERIFIED", "PENDING", "VERIFIED"] },
+        "walletBalanceCents": { "type": "integer" },
+        "currency": { "type": "string" },
+        "subscriptionTier": { "type": "string", "enum": ["FREE", "PREMIUM"] },
+        "billingCycle": { "type": "string", "enum": ["MONTHLY", "ANNUAL"] },
+        "subscriptionStatus": { "type": "string", "enum": ["ACTIVE", "CANCELLED"] },
+        "activeNumberId": { "type": "string" },
+        "activeNumberE164": { "type": "string" },
+        "preferredCountryIso": { "type": "string" },
+        "preferredProviderId": { "type": "string", "enum": ["TWILIO", "TELNYX", "VONAGE"] },
+        "smsNotificationsEnabled": { "type": "boolean" },
+        "callNotificationsEnabled": { "type": "boolean" },
+        "languageCode": { "type": "string" },
+        "shareIdentityWithConsent": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "email", "displayName", "role", "accountStatus", "kycStatus", "walletBalanceCents", "currency", "subscriptionTier", "billingCycle", "subscriptionStatus", "activeNumberId", "activeNumberE164", "preferredCountryIso", "preferredProviderId", "smsNotificationsEnabled", "callNotificationsEnabled", "languageCode", "shareIdentityWithConsent", "createdAt", "updatedAt"]
+    },
+    "VirtualNumber": {
+      "title": "VirtualNumber",
+      "description": "Genuine provider-provisioned customer virtual phone number profile.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "e164Number": { "type": "string" },
+        "countryIso": { "type": "string" },
+        "countryName": { "type": "string" },
+        "dialCode": { "type": "string" },
+        "countryFlag": { "type": "string" },
+        "numberType": { "type": "string", "enum": ["MOBILE", "LOCAL", "TOLL_FREE"] },
+        "monthlyPriceCents": { "type": "integer" },
+        "status": { "type": "string", "enum": ["ACTIVE", "INACTIVE", "EXPIRED", "RELEASE_REQUESTED", "RELEASED", "SUSPENDED"] },
+        "providerId": { "type": "string", "enum": ["TWILIO", "TELNYX", "VONAGE"] },
+        "providerNumberSid": { "type": "string" },
+        "forwardingEnabled": { "type": "boolean" },
+        "forwardingNumber": { "type": "string" },
+        "smsEnabled": { "type": "boolean" },
+        "voiceEnabled": { "type": "boolean" },
+        "voicemailEnabled": { "type": "boolean" },
+        "activatedAtIso": { "type": "string" },
+        "expiresAtIso": { "type": "string" },
+        "renewalDateLabel": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "e164Number", "countryIso", "countryName", "dialCode", "countryFlag", "numberType", "monthlyPriceCents", "status", "providerId", "providerNumberSid", "forwardingEnabled", "forwardingNumber", "smsEnabled", "voiceEnabled", "voicemailEnabled", "activatedAtIso", "expiresAtIso", "renewalDateLabel", "createdAt", "updatedAt"]
+    },
+    "CallRecord": {
+      "title": "CallRecord",
+      "description": "Real carrier voice call history record linked to a specific virtual number ID.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "numberId": { "type": "string" },
+        "virtualNumber": { "type": "string" },
+        "remoteNumber": { "type": "string" },
+        "contactName": { "type": "string" },
+        "direction": { "type": "string", "enum": ["OUTGOING", "INCOMING"] },
+        "status": { "type": "string", "enum": ["RINGING", "ACTIVE", "COMPLETED", "MISSED", "DECLINED"] },
+        "durationSeconds": { "type": "integer" },
+        "costCents": { "type": "integer" },
+        "providerId": { "type": "string", "enum": ["TWILIO", "TELNYX", "VONAGE"] },
+        "providerCallSid": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "numberId", "virtualNumber", "remoteNumber", "contactName", "direction", "status", "durationSeconds", "costCents", "providerId", "providerCallSid", "createdAt", "updatedAt"]
+    },
+    "SmsConversation": {
+      "title": "SmsConversation",
+      "description": "SMS conversation thread summary linked to a specific virtual number ID.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "numberId": { "type": "string" },
+        "virtualNumber": { "type": "string" },
+        "remoteNumber": { "type": "string" },
+        "contactName": { "type": "string" },
+        "lastMessage": { "type": "string" },
+        "unreadCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "numberId", "virtualNumber", "remoteNumber", "contactName", "lastMessage", "unreadCount", "createdAt", "updatedAt"]
+    },
+    "SmsMessage": {
+      "title": "SmsMessage",
+      "description": "Real webhook-received or sent SMS entry scoped to an owned number portal.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "numberId": { "type": "string" },
+        "conversationId": { "type": "string" },
+        "virtualNumber": { "type": "string" },
+        "remoteNumber": { "type": "string" },
+        "senderName": { "type": "string" },
+        "direction": { "type": "string", "enum": ["OUTBOUND", "INBOUND"] },
+        "body": { "type": "string" },
+        "otpCode": { "type": "string" },
+        "deliveryStatus": { "type": "string", "enum": ["QUEUED", "SENT", "DELIVERED", "RECEIVED", "FAILED"] },
+        "providerMessageSid": { "type": "string" },
+        "unread": { "type": "boolean" },
+        "costCents": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "numberId", "conversationId", "virtualNumber", "remoteNumber", "senderName", "direction", "body", "otpCode", "deliveryStatus", "providerMessageSid", "unread", "costCents", "createdAt", "updatedAt"]
+    },
+    "WalletTransaction": {
+      "title": "WalletTransaction",
+      "description": "Immutable financial ledger record.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "txType": { "type": "string", "enum": ["TOP_UP", "NUMBER_PURCHASE", "CALL_CHARGE", "SMS_CHARGE", "SUBSCRIPTION", "REFUND"] },
+        "amountCents": { "type": "integer" },
+        "description": { "type": "string" },
+        "status": { "type": "string", "enum": ["COMPLETED", "PENDING", "REFUNDED", "FAILED"] },
+        "referenceId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "txType", "amountCents", "description", "status", "referenceId", "createdAt", "updatedAt"]
+    },
+    "AppNotification": {
+      "title": "AppNotification",
+      "description": "In-app telecom and billing notification.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "body": { "type": "string" },
+        "category": { "type": "string", "enum": ["CALL", "SMS", "BILLING", "COMPLIANCE", "SYSTEM"] },
+        "unread": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "body", "category", "unread", "createdAt", "updatedAt"]
+    },
+    "SupportTicket": {
+      "title": "SupportTicket",
+      "description": "Customer support inquiry and admin response.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "subject": { "type": "string" },
+        "category": { "type": "string", "enum": ["NUMBERS", "CALLING", "SMS", "BILLING", "COMPLIANCE"] },
+        "message": { "type": "string" },
+        "status": { "type": "string", "enum": ["OPEN", "IN_PROGRESS", "RESOLVED"] },
+        "adminReply": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "subject", "category", "message", "status", "adminReply", "createdAt", "updatedAt"]
+    },
+    "CountryConfig": {
+      "title": "CountryConfig",
+      "description": "Country market availability, pricing, and regulatory compliance settings.",
+      "type": "object",
+      "properties": {
+        "isoCode": { "type": "string" },
+        "name": { "type": "string" },
+        "dialCode": { "type": "string" },
+        "flagEmoji": { "type": "string" },
+        "enabled": { "type": "boolean" },
+        "voiceSupported": { "type": "boolean" },
+        "smsSupported": { "type": "boolean" },
+        "regulatoryStatus": { "type": "string" },
+        "complianceSummary": { "type": "string" },
+        "emergencyDisclaimer": { "type": "string" },
+        "thirdPartyDisclaimer": { "type": "string" },
+        "callRatePerMinCents": { "type": "integer" },
+        "smsRateCents": { "type": "integer" },
+        "monthlyBasePriceCents": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["isoCode", "name", "dialCode", "flagEmoji", "enabled", "voiceSupported", "smsSupported", "regulatoryStatus", "complianceSummary", "emergencyDisclaimer", "thirdPartyDisclaimer", "callRatePerMinCents", "smsRateCents", "monthlyBasePriceCents", "createdAt", "updatedAt"]
+    },
+    "InventoryNumber": {
+      "title": "InventoryNumber",
+      "description": "Carrier-verified marketplace virtual number.",
+      "type": "object",
+      "properties": {
+        "e164Number": { "type": "string" },
+        "countryIso": { "type": "string" },
+        "countryName": { "type": "string" },
+        "dialCode": { "type": "string" },
+        "countryFlag": { "type": "string" },
+        "cityRegion": { "type": "string" },
+        "numberType": { "type": "string", "enum": ["MOBILE", "LOCAL", "TOLL_FREE"] },
+        "setupPriceCents": { "type": "integer" },
+        "monthlyPriceCents": { "type": "integer" },
+        "voiceSupported": { "type": "boolean" },
+        "smsSupported": { "type": "boolean" },
+        "available": { "type": "boolean" },
+        "assignedUserId": { "type": "string" },
+        "providerId": { "type": "string", "enum": ["TWILIO", "TELNYX", "VONAGE"] },
+        "providerNumberSid": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["e164Number", "countryIso", "countryName", "dialCode", "countryFlag", "cityRegion", "numberType", "setupPriceCents", "monthlyPriceCents", "voiceSupported", "smsSupported", "available", "assignedUserId", "providerId", "providerNumberSid", "createdAt", "updatedAt"]
+    },
+    "SubscriptionPlan": {
+      "title": "SubscriptionPlan",
+      "description": "Admin-configurable subscription plan.",
+      "type": "object",
+      "properties": {
+        "tier": { "type": "string", "enum": ["FREE", "PREMIUM"] },
+        "name": { "type": "string" },
+        "tagline": { "type": "string" },
+        "monthlyPriceCents": { "type": "integer" },
+        "annualPriceCents": { "type": "integer" },
+        "includedMinutes": { "type": "integer" },
+        "includedSms": { "type": "integer" },
+        "maxNumbers": { "type": "integer" },
+        "features": { "type": "array" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["tier", "name", "tagline", "monthlyPriceCents", "annualPriceCents", "includedMinutes", "includedSms", "maxNumbers", "features", "active", "createdAt", "updatedAt"]
+    },
+    "AuditLogEntry": {
+      "title": "AuditLogEntry",
+      "description": "Immutable security and administrative audit log entry.",
+      "type": "object",
+      "properties": {
+        "actorUid": { "type": "string" },
+        "actorEmail": { "type": "string" },
+        "action": { "type": "string" },
+        "targetPath": { "type": "string" },
+        "summary": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["actorUid", "actorEmail", "action", "targetPath", "summary", "createdAt"]
+    },
+    "NumberDirectoryEntry": {
+      "title": "NumberDirectoryEntry",
+      "description": "Consent-gated SOLEX virtual number directory entry for Number Identity Lookup.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string" },
+        "e164Number": { "type": "string" },
+        "countryIso": { "type": "string" },
+        "countryName": { "type": "string" },
+        "dialCode": { "type": "string" },
+        "countryFlag": { "type": "string" },
+        "displayName": { "type": "string" },
+        "organizationName": { "type": "string" },
+        "verifiedBusiness": { "type": "boolean" },
+        "consentGranted": { "type": "boolean" },
+        "identitySource": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "e164Number", "countryIso", "countryName", "dialCode", "countryFlag", "displayName", "organizationName", "verifiedBusiness", "consentGranted", "identitySource", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Customer and admin profiles"
+    },
+    "/users/{userId}/virtual_numbers/{numberId}": {
+      "schema": { "$ref": "#/entities/VirtualNumber" },
+      "description": "User real virtual numbers"
+    },
+    "/users/{userId}/call_records/{callId}": {
+      "schema": { "$ref": "#/entities/CallRecord" },
+      "description": "User real call records"
+    },
+    "/users/{userId}/conversations/{conversationId}": {
+      "schema": { "$ref": "#/entities/SmsConversation" },
+      "description": "User SMS conversation summaries"
+    },
+    "/users/{userId}/sms_messages/{messageId}": {
+      "schema": { "$ref": "#/entities/SmsMessage" },
+      "description": "User real SMS messages and detected OTPs"
+    },
+    "/users/{userId}/transactions/{txId}": {
+      "schema": { "$ref": "#/entities/WalletTransaction" },
+      "description": "User wallet and billing transactions"
+    },
+    "/users/{userId}/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/AppNotification" },
+      "description": "User notifications"
+    },
+    "/users/{userId}/support_tickets/{ticketId}": {
+      "schema": { "$ref": "#/entities/SupportTicket" },
+      "description": "User customer support tickets"
+    },
+    "/countries/{countryId}": {
+      "schema": { "$ref": "#/entities/CountryConfig" },
+      "description": "Global country market configurations"
+    },
+    "/number_inventory/{inventoryId}": {
+      "schema": { "$ref": "#/entities/InventoryNumber" },
+      "description": "Carrier-verified marketplace virtual numbers"
+    },
+    "/subscription_plans/{planId}": {
+      "schema": { "$ref": "#/entities/SubscriptionPlan" },
+      "description": "Admin-configurable subscription plans"
+    },
+    "/audit_logs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLogEntry" },
+      "description": "Immutable telecom & security audit log"
+    },
+    "/number_directory/{entryId}": {
+      "schema": { "$ref": "#/entities/NumberDirectoryEntry" },
+      "description": "Consent-gated SOLEX Number Identity Lookup records"
+    }
+  }
+}

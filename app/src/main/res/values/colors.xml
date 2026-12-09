@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="solex_midnight_navy">#FF080D1B</color>
+    <color name="solex_deep_navy">#FF10182B</color>
+    <color name="solex_electric_blue">#FF267BFF</color>
+    <color name="solex_neon_cyan">#FF00D9FF</color>
+    <color name="solex_violet">#FF8755FF</color>
+</resources>
